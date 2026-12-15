@@ -868,6 +868,11 @@ $('command').onkeydown=e=>{
 
 
 const panels=[...document.querySelectorAll('article')];
+const localServer=document.documentElement.dataset.local==='on';
+const FUNCTION_URL='';
+const remoteEndpoint=location.origin==='https://symooomzip.github.io' ? FUNCTION_URL : '';
+const endpoint=localServer?'/compare':remoteEndpoint;
+const serverName=localServer?'Local':'Lambda';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const speeds=[1,2,4,0.5];
 let index=0,speed=0,run,liveResult,progress=1,frame,lastTime,live=false;
@@ -885,10 +890,10 @@ function loadRun(data){
  $('save').disabled=!run;
  $('session').hidden=!run;
  $('review').hidden=live;
- if(!run){$('details').textContent='Local · Enter a prompt';return}
+ if(!run){$('details').textContent=serverName+' · Enter a prompt';return}
  $('finding').textContent=run.review+' Playback speed is illustrative.';
  $('question').textContent=run.prompt;
- $('details').textContent=[live?'Local run':'Recorded run',run.device.toUpperCase(),'Seed 42',run.limit+' token cap'].join(' · ');
+ $('details').textContent=[live?serverName+' run':'Recorded run',run.device.toUpperCase(),'Seed 42',run.limit+' token cap'].join(' · ');
  document.querySelector('.pair').classList.toggle('compact',run.limit<=24);
  panels.forEach((p,i)=>{
    const r=run.pair[i];
@@ -972,7 +977,7 @@ function toggle(custom){
 $('saved').onclick=()=>toggle(false);
 $('custom').onclick=()=>{
  stop();
- if(document.documentElement.dataset.local!=='on')return openApp('setup');
+ if(!endpoint)return openApp('setup');
  if(!live&&!liveResult)$('instruction').value=samples[index].prompt;
  toggle(true);$('instruction').focus();
 };
@@ -1002,7 +1007,7 @@ for(const [key,title,min,max,step,value] of [
  ['top_p','Top-p',.5,1,.05,.9],['top_k','Top-k',1,100,1,50]
 ]){
  const label=document.createElement('label'),output=document.createElement('output');
- const input=Object.assign(document.createElement('input'),{type:'range',name:key,min,max,step,value});
+ const input=Object.assign(document.createElement('input'),{type:'range',name:key,min,max,step,value:remoteEndpoint&&key==='limit'?48:value});
  input.oninput=()=>output.value=input.value;input.oninput();
  label.append(title+' ',output,input);$('params').append(label);
 }
@@ -1014,13 +1019,15 @@ $('live').onsubmit=async e=>{
  liveResult=null;loadRun(null);
  const controls=document.querySelectorAll('form input,form button,textarea,#saved,#custom,#inspect');
  controls.forEach(c=>c.disabled=true);
- $('feedback').textContent='Loading CodeGen and generating both outputs. The first run may take several minutes.';
+ $('feedback').textContent=remoteEndpoint?'Generating both answers. The first request after idle may take up to 90 seconds.':'Loading CodeGen and generating both outputs. The first run may take several minutes.';
  try{
-   const response=await fetch('/compare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(config)});
+   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(config),credentials:'omit',signal:AbortSignal.timeout(remoteEndpoint?100000:600000)});
+   if(response.status===429)throw Error('The model is busy. Try again shortly.');
+   if(response.status>=500)throw Error('Generation timed out or is unavailable. Try fewer tokens or replay a recorded prompt.');
    const result=await response.json();
    if(!response.ok)throw Error(result.error||'Generation failed.');
    liveResult=result;toggle(true);$('feedback').textContent='';
- }catch(err){$('feedback').textContent=err.message}
+ }catch(err){$('feedback').textContent=remoteEndpoint&&err instanceof TypeError?'The model is busy or offline. Try again later or use Recorded examples.':err.message}
  finally{controls.forEach(c=>c.disabled=false)}
 };
 toggle(false);
@@ -1028,6 +1035,8 @@ toggle(false);
 
 
 
-if(document.documentElement.dataset.local==='on')$('connection').textContent='Local server';
+if(endpoint)$('connection').textContent=localServer?'Local server':'AWS Lambda';
+if(remoteEndpoint)$('instruction').insertAdjacentHTML('afterend','<p style="font-size:12px;margin:8px 0">Generate both sends this prompt to AWS in Stockholm. Avoid sensitive information. The first run after idle can be slow.</p>');
 restore();
+
 </script></html>
