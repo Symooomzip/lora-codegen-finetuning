@@ -55,7 +55,7 @@ def environment(host):
                                     "PORT": "8080"}})
 
 
-def install():
+def install(allow_uncapped=False):
     image = aws("ecr", "describe-images", "--repository-name", NAME,
                 "--image-ids", "imageTag=latest")["imageDetails"][0]
     if image["imageManifestMediaType"] not in ("application/vnd.docker.distribution.manifest.v2+json",
@@ -72,7 +72,7 @@ def install():
         aws("iam", "attach-role-policy", "--role-name", ROLE, "--policy-arn",
             "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole")
         time.sleep(12)
-    settings = ["--memory-size", "3008", "--timeout", "90"]
+    settings = ["--memory-size", "3008", "--timeout", "300"]
     existing = aws("lambda", "get-function-configuration", *FUNCTION, missing="ResourceNotFoundException")
     if not existing:
         aws("lambda", "create-function", *FUNCTION, "--role", role["Role"]["Arn"],
@@ -82,11 +82,17 @@ def install():
     else:
         aws("lambda", "update-function-code", *FUNCTION, "--image-uri", uri)
         aws("lambda", "wait", "function-updated-v2", *FUNCTION)
-    # Fail closed. Do not publish a URL if the account can't reserve one slot.
-    aws("lambda", "put-function-concurrency", *FUNCTION, "--reserved-concurrent-executions", "1")
-    reserved = aws("lambda", "get-function-concurrency", *FUNCTION)
-    if reserved.get("ReservedConcurrentExecutions") != 1:
-        raise RuntimeError("Concurrency cap not confirmed")
+    # Fail closed. Do not publish a URL if the account can't reserve one slot,
+    # unless --allow-uncapped accepts the account-wide concurrency limit instead.
+    try:
+        aws("lambda", "put-function-concurrency", *FUNCTION, "--reserved-concurrent-executions", "1")
+        reserved = aws("lambda", "get-function-concurrency", *FUNCTION)
+        if reserved.get("ReservedConcurrentExecutions") != 1:
+            raise RuntimeError("Concurrency cap not confirmed")
+    except RuntimeError as error:
+        if not allow_uncapped or "below its minimum value" not in str(error):
+            raise
+        print("No reserved slot available: the account concurrency limit applies.", flush=True)
     url = aws("lambda", "get-function-url-config", *FUNCTION, missing="ResourceNotFoundException")
     if not url:
         url = aws("lambda", "create-function-url-config", *FUNCTION,
@@ -111,8 +117,10 @@ def install():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("stage", choices=["push", "install"])
+    parser.add_argument("--allow-uncapped", action="store_true",
+                        help="publish even if AWS refuses the one-slot concurrency cap")
     args = parser.parse_args()
     if args.stage == "push":
         push()
     else:
-        install()
+        install(args.allow_uncapped)

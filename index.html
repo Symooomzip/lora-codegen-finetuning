@@ -869,7 +869,7 @@ $('command').onkeydown=e=>{
 
 const panels=[...document.querySelectorAll('article')];
 const localServer=document.documentElement.dataset.local==='on';
-const FUNCTION_URL='';
+const FUNCTION_URL='https://bjwuneupntuddanbevcivls6ua0kpslv.lambda-url.eu-north-1.on.aws/compare';
 const remoteEndpoint=location.origin==='https://symooomzip.github.io' ? FUNCTION_URL : '';
 const endpoint=localServer?'/compare':remoteEndpoint;
 const serverName=localServer?'Local':'Lambda';
@@ -1019,9 +1019,9 @@ $('live').onsubmit=async e=>{
  liveResult=null;loadRun(null);
  const controls=document.querySelectorAll('form input,form button,textarea,#saved,#custom,#inspect');
  controls.forEach(c=>c.disabled=true);
- $('feedback').textContent=remoteEndpoint?'Generating both answers. The first request after idle may take up to 90 seconds.':'Loading CodeGen and generating both outputs. The first run may take several minutes.';
+ $('feedback').textContent=remoteEndpoint?'Generating both answers. The first request after idle takes about a minute.':'Loading CodeGen and generating both outputs. The first run may take several minutes.';
  try{
-   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(config),credentials:'omit',signal:AbortSignal.timeout(remoteEndpoint?100000:600000)});
+   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(config),credentials:'omit',signal:AbortSignal.timeout(remoteEndpoint?310000:600000)});
    if(response.status===429)throw Error('The model is busy. Try again shortly.');
    if(response.status>=500)throw Error('Generation timed out or is unavailable. Try fewer tokens or replay a recorded prompt.');
    const result=await response.json();

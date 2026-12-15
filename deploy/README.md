@@ -16,9 +16,9 @@ The Dockerfile pins the base model revision, checks the weights against SHA-256 
 
 ## Operation
 
-The deployment targets `eu-north-1`, 3,008 MB RAM and a 90-second timeout. The Web Adapter connects to the Python server on port 8080 and checks `/health`. The local default is 127.0.0.1:8765. The server accepts JSON on `/compare` with exact Host and Origin checks. Pages uses the origin `https://symooomzip.github.io` without a path. CORS is handled in Python. The URL is public, and the origin check is not authentication.
+The deployment targets `eu-north-1`, 3,008 MB RAM and a 300-second timeout (the first cold start after a new image can take over 90 s). The Web Adapter connects to the Python server on port 8080 and checks `/health`. The local default is 127.0.0.1:8765. The server accepts JSON on `/compare` with exact Host and Origin checks. Pages uses the origin `https://symooomzip.github.io` without a path. CORS is handled in Python. The URL is public, and the origin check is not authentication.
 
-The installer stops before enabling public access if AWS refuses reserved concurrency of one. After a successful install, set `FUNCTION_URL` in `index.html` to the printed HTTPS endpoint ending in `/compare`. Keep it empty when the API is offline. Test a 16-token prompt before sharing the link. Each pass accepts up to 400 new tokens, but long answers can hit the timeout. Prompts are limited to 800 characters and the formatted input to 256 tokens.
+The installer stops before enabling public access if AWS refuses reserved concurrency of one. New accounts with a total limit of 10 cannot reserve it; `python deploy/aws.py install --allow-uncapped` then publishes under the account-wide limit, so set an AWS budget alert. After a successful install, set `FUNCTION_URL` in `index.html` to the printed HTTPS endpoint ending in `/compare`. Keep it empty when the API is offline. Test a 16-token prompt before sharing the link. Each pass accepts up to 400 new tokens, but long answers can hit the timeout. Prompts are limited to 800 characters and the formatted input to 256 tokens.
 
 ## Stop and resume
 
